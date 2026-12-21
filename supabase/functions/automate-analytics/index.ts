@@ -25,50 +25,17 @@ Deno.serve(async (req) => {
     const phase3Date = new Date('2026-07-12T00:00:00-03:00');
     const phase4Date = new Date('2026-07-19T00:00:00-03:00');
 
-    let articleIntervalHours = 1; // Atual: ~60 mins
     let adsIntervalHours = 2;     // Atual: ~120 mins
 
     if (now >= phase4Date) {
-      articleIntervalHours = 6;  // ~360 mins
       adsIntervalHours = 10;     // ~600 mins
     } else if (now >= phase3Date) {
-      articleIntervalHours = 4;  // ~240 mins
       adsIntervalHours = 8;      // ~480 mins
     } else if (now >= phase2Date) {
-      articleIntervalHours = 2;  // ~120 mins
       adsIntervalHours = 4;      // ~240 mins
     }
 
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    
-    const { data: articles, error: artError } = await supabase
-        .from('articles')
-        .select('id, title, published_at, views')
-        .gte('published_at', sevenDaysAgo)
-        .eq('status', 'PUBLISHED');
-
-    if (artError) throw artError;
-
-    if (articles) {
-      for (const article of articles) {
-        const pubDate = new Date(article.published_at);
-        const ageInHours = (now.getTime() - pubDate.getTime()) / (1000 * 60 * 60);
-        let shouldIncrement = false;
-
-        // Artigos de 0 a 7 dias (frequência dinâmica baseada na data)
-        if (currentHour % articleIntervalHours === 0 && currentMinute >= 0 && currentMinute <= 2) {
-          shouldIncrement = true;
-        }
-
-        if (shouldIncrement) {
-          const { error: updErr } = await supabase.rpc('increment_article_views', { p_article_id: article.id });
-          if (updErr) {
-            await supabase.from('articles').update({ views: (article.views || 0) + 1 }).eq('id', article.id);
-          }
-          updatedCount++;
-        }
-      }
-    }
+    // Incremento automático de views de artigos removido permanentemente.
 
     // Anúncios (frequência dinâmica baseada na data)
     if (currentHour % adsIntervalHours === 0 && currentMinute >= 0 && currentMinute <= 2) {

@@ -59,25 +59,58 @@ export default function AnalyticsDashboard() {
   async function fetchAnalytics() {
     setLoading(true);
     try {
-      // Calcular data de início baseada no período
+      // Calcular datas de início baseadas no período atual e no período anterior
       const days = period === '7d' ? 7 : period === '30d' ? 30 : 90;
       const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
+      startDate.setHours(0, 0, 0, 0);
+      startDate.setDate(startDate.getDate() - (days - 1));
 
-      // Buscar artigos com views
-      const { data: articles } = await supabase
-        .from('articles')
-        .select('id, title, slug, views, created_at, category:categories(name)')
-        .gte('created_at', startDate.toISOString())
-        .order('views', { ascending: false });
+      const prevStartDate = new Date(startDate);
+      prevStartDate.setDate(prevStartDate.getDate() - days);
 
-      // Dados mockados para visualização (em produção viriam de tabela analytics)
-      const mockViewsOverTime = Array.from({ length: days }, (_, i) => {
-        const date = new Date();
-        date.setDate(date.getDate() - (days - i - 1));
+      const [
+        { data: articles },
+        { count: prevArticlesCount },
+        { data: reads }
+      ] = await Promise.all([
+        supabase
+          .from('articles')
+          .select('id, title, slug, views, created_at, category:categories(name)')
+          .gte('created_at', startDate.toISOString())
+          .order('views', { ascending: false }),
+        supabase
+          .from('articles')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', prevStartDate.toISOString())
+          .lt('created_at', startDate.toISOString()),
+        supabase
+          .from('article_reads')
+          .select('created_at, read_time_seconds, bounced')
+          .gte('created_at', prevStartDate.toISOString())
+      ]);
+
+      const toDayKey = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+      const currentReads = (reads || []).filter((r: any) => new Date(r.created_at) >= startDate);
+      const prevReadsCount = (reads || []).filter((r: any) => {
+        const dt = new Date(r.created_at);
+        return dt >= prevStartDate && dt < startDate;
+      }).length;
+
+      const readsByDay = new Map<string, number>();
+      currentReads.forEach((r: any) => {
+        const key = toDayKey(new Date(r.created_at));
+        readsByDay.set(key, (readsByDay.get(key) || 0) + 1);
+      });
+
+      const viewsOverTime = Array.from({ length: days }, (_, i) => {
+        const date = new Date(startDate);
+        date.setDate(startDate.getDate() + i);
+        const key = toDayKey(date);
         return {
           date: date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-          views: Math.floor(Math.random() * 1000) + 500
+          views: readsByDay.get(key) || 0
         };
       });
 
@@ -100,21 +133,39 @@ export default function AnalyticsDashboard() {
         slug: a.slug
       })) || [];
 
-      // Estatísticas
+      // Estatísticas reais
       const totalViews = articles?.reduce((sum: number, a: any) => sum + (a.views || 0), 0) || 0;
       const totalArticles = articles?.length || 0;
 
+      const avgTimeOnPage = currentReads.length > 0
+        ? Number((currentReads.reduce((sum: number, r: any) => sum + (r.read_time_seconds || 0), 0) / currentReads.length / 60).toFixed(1))
+        : 0;
+
+      const bouncedCount = currentReads.filter((r: any) => r.bounced).length;
+      const bounceRate = currentReads.length > 0
+        ? Math.round((bouncedCount / currentReads.length) * 100)
+        : 0;
+
+      const viewsChange = prevReadsCount > 0
+        ? Math.round(((currentReads.length - prevReadsCount) / prevReadsCount) * 100)
+        : 0;
+
+      const prevArticlesTotal = prevArticlesCount || 0;
+      const articlesChange = prevArticlesTotal > 0
+        ? Math.round(((totalArticles - prevArticlesTotal) / prevArticlesTotal) * 100)
+        : 0;
+
       setData({
-        viewsOverTime: mockViewsOverTime,
+        viewsOverTime,
         articlesByCategory,
         topArticles,
         stats: {
           totalViews,
           totalArticles,
-          avgTimeOnPage: 3.5,
-          bounceRate: 45,
-          viewsChange: 23,
-          articlesChange: 12
+          avgTimeOnPage,
+          bounceRate,
+          viewsChange,
+          articlesChange
         }
       });
     } catch (error) {

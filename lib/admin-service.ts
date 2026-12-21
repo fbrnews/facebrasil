@@ -187,11 +187,58 @@ export async function fetchAdminStats(): Promise<AdminStats> {
 
     if (commentError) throw commentError;
 
-    // Calculate changes (mock for now, would need historical data)
-    const viewsChange = 23.4;
-    const usersChange = 8.5;
-    const engagementRate = 68.4;
-    const engagementChange = -2.1;
+    // Calculate real changes from the last 30 days vs previous 30 days
+    const sixtyDaysAgo = new Date();
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+
+    const [
+      { data: recentReads },
+      { count: currentUsersCount },
+      { count: prevUsersCount }
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('article_reads')
+        .select('created_at, bounced')
+        .gte('created_at', sixtyDaysAgo.toISOString()),
+      supabaseAdmin
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', thirtyDaysAgo.toISOString()),
+      supabaseAdmin
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', sixtyDaysAgo.toISOString())
+        .lt('created_at', thirtyDaysAgo.toISOString())
+    ]);
+
+    const currentReads = (recentReads || []).filter((r: any) => new Date(r.created_at) >= thirtyDaysAgo);
+    const prevReads = (recentReads || []).filter((r: any) => {
+      const dt = new Date(r.created_at);
+      return dt >= sixtyDaysAgo && dt < thirtyDaysAgo;
+    });
+
+    const viewsChange = prevReads.length > 0
+      ? Number((((currentReads.length - prevReads.length) / prevReads.length) * 100).toFixed(1))
+      : 0;
+
+    const usersChange = (prevUsersCount || 0) > 0
+      ? Number(((((currentUsersCount || 0) - (prevUsersCount || 0)) / (prevUsersCount || 1)) * 100).toFixed(1))
+      : 0;
+
+    const currentNonBounced = currentReads.filter((r: any) => !r.bounced).length;
+    const prevNonBounced = prevReads.filter((r: any) => !r.bounced).length;
+
+    const engagementRate = currentReads.length > 0
+      ? Number(((currentNonBounced / currentReads.length) * 100).toFixed(1))
+      : 0;
+
+    const prevEngagementRate = prevReads.length > 0
+      ? Number(((prevNonBounced / prevReads.length) * 100).toFixed(1))
+      : 0;
+
+    const engagementChange = prevReads.length > 0
+      ? Number((engagementRate - prevEngagementRate).toFixed(1))
+      : 0;
 
     return {
       totalArticles,
@@ -387,21 +434,55 @@ export async function updateCommentStatus(
 // Fetch analytics data
 export async function fetchAnalytics(days: number = 30): Promise<AnalyticsData[]> {
   try {
-    // This would typically come from an analytics table or external service
-    // For now, returning mock data structured for the chart
-    const data: AnalyticsData[] = [];
-    const today = new Date();
+    const startDate = new Date();
+    startDate.setHours(0, 0, 0, 0);
+    startDate.setDate(startDate.getDate() - (days - 1));
 
-    for (let i = days - 1; i >= 0; i--) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - i);
+    const { data: reads, error } = await supabaseAdmin
+      .from('article_reads')
+      .select('created_at, user_id, session_id, read_time_seconds, bounced')
+      .gte('created_at', startDate.toISOString());
+
+    if (error) throw error;
+
+    const grouped = new Map<string, {
+      views: number;
+      visitors: Set<string>;
+      totalDuration: number;
+      bounces: number;
+    }>();
+
+    (reads || []).forEach((row: any) => {
+      const dateStr = new Date(row.created_at).toISOString().split('T')[0];
+      const bucket = grouped.get(dateStr) || {
+        views: 0,
+        visitors: new Set<string>(),
+        totalDuration: 0,
+        bounces: 0,
+      };
+      bucket.views += 1;
+      if (row.user_id || row.session_id) {
+        bucket.visitors.add(row.user_id || row.session_id);
+      }
+      bucket.totalDuration += row.read_time_seconds || 0;
+      if (row.bounced) bucket.bounces += 1;
+      grouped.set(dateStr, bucket);
+    });
+
+    const data: AnalyticsData[] = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + i);
+      const dateStr = date.toISOString().split('T')[0];
+      const bucket = grouped.get(dateStr);
+      const views = bucket?.views || 0;
 
       data.push({
-        date: date.toISOString().split('T')[0],
-        views: Math.floor(Math.random() * 2000) + 500,
-        unique_visitors: Math.floor(Math.random() * 1500) + 300,
-        avg_session_duration: Math.floor(Math.random() * 300) + 120,
-        bounce_rate: Math.random() * 40 + 30,
+        date: dateStr,
+        views,
+        unique_visitors: bucket?.visitors.size || 0,
+        avg_session_duration: views > 0 ? Math.round((bucket?.totalDuration || 0) / views) : 0,
+        bounce_rate: views > 0 ? Number((((bucket?.bounces || 0) / views) * 100).toFixed(1)) : 0,
       });
     }
 

@@ -236,7 +236,6 @@ function EditorContent() {
             language: articleLanguage,
             translation_group_id: translationGroupId || null,
             colocar_hero: colocarHero,
-            disable_view_simulation: false,
             author_id: authorId || null,
             seo_applied: seoApplied,
             ai_context: seoKeywords.length > 0 ? { seoKeywords } : null

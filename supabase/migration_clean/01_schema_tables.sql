@@ -215,21 +215,6 @@ $$;
 
 
 --
--- Name: increment_article_views(uuid); Type: FUNCTION; Schema: public; Owner: postgres
---
-
-CREATE FUNCTION public.increment_article_views(p_article_id uuid) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    AS $$
-BEGIN
-    UPDATE public.articles
-    SET views = views + 1
-    WHERE id = p_article_id;
-END;
-$$;
-
-
---
 -- Name: increment_user_xp(text, integer, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
