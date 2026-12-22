@@ -19,6 +19,10 @@ const nextConfig = {
       },
       {
         protocol: 'https' as const,
+        hostname: 'db.facebrasil.com',
+      },
+      {
+        protocol: 'https' as const,
         hostname: 'lh3.googleusercontent.com',
       },
       {

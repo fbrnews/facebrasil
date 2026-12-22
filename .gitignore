@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+`.env*
+env.backup
+!env.backup.example
 
 # vercel
 .vercel
@@ -44,5 +47,6 @@ next-env.d.ts
 /migration/data/
 
 # backups & storage dumps (exceed GitHub file limits)
+/backups/
 supabase/*.zip
 supabase/*.backup.gz
