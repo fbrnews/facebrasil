@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabase-admin';
+import { getServerSupabaseConfig } from '@/lib/supabase/server-config';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -50,10 +51,6 @@ atmospheric, or environmental compositions.`;
 
 export async function POST(req: Request) {
     try {
-        const supabaseAdmin = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-        );
         const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
         const { platform, articleTitle, contentHint, sessionId } = await req.json() as {
@@ -109,9 +106,14 @@ export async function POST(req: Request) {
 
         if (uploadError) throw new Error(`Storage error: ${uploadError.message}`);
 
-        const { data: { publicUrl } } = supabaseAdmin.storage
+        const { data: { publicUrl: rawPublicUrl } } = supabaseAdmin.storage
             .from('waterfall-images')
             .getPublicUrl(uploadData.path);
+
+        const { url: serverUrl, publicUrl: configuredPublicUrl } = getServerSupabaseConfig();
+        const publicUrl = serverUrl !== configuredPublicUrl
+            ? rawPublicUrl.replace(serverUrl, configuredPublicUrl)
+            : rawPublicUrl;
 
         // If sessionId provided, update the session's images JSONB
         if (sessionId) {

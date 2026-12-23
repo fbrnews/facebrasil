@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getServerSupabaseConfig } from './server-config'
 
 export async function updateSession(request: NextRequest) {
     let response = NextResponse.next({
@@ -8,10 +9,16 @@ export async function updateSession(request: NextRequest) {
         },
     })
 
+    const { url, anonKey, schema, cookieName } = getServerSupabaseConfig()
+
     const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        url,
+        anonKey,
         {
+            db: {
+                schema,
+            },
+            ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
             cookies: {
                 get(name: string) {
                     return request.cookies.get(name)?.value

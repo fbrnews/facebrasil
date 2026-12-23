@@ -1,17 +1,19 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { getServerSupabaseConfig } from './server-config'
 
 export async function createClient() {
     const cookieStore = await cookies()
-    const schema = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || 'public';
+    const { url, anonKey, schema, cookieName } = getServerSupabaseConfig()
 
     return createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        url,
+        anonKey,
         {
             db: {
                 schema: schema,
             },
+            ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
             cookies: {
                 get(name: string) {
                     return cookieStore.get(name)?.value

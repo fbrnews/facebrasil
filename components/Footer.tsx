@@ -8,6 +8,23 @@ import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Facebook, Instagram, Youtube } from 'lucide-react';
 
+const FOOTER_ROUTE_ALIASES: Record<string, string> = {
+  '/contato': '/contact',
+  '/sobre': '/about',
+  '/termos': '/terms',
+  '/privacidade': '/privacy',
+  '/anucie': '/advertise',
+  '/anuncie': '/advertise',
+};
+
+function resolveFooterLinkHref(link: any): string | null {
+  const raw = typeof link?.url === 'string' ? link.url.trim() : '';
+  if (!raw || raw.includes('undefined')) return null;
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
+  return FOOTER_ROUTE_ALIASES[normalized] || normalized;
+}
+
 const Footer: React.FC = () => {
   const t = useTranslations('Footer');
   const tNav = useTranslations('Navbar');
@@ -109,13 +126,23 @@ const Footer: React.FC = () => {
                 {column.title}
               </h4>
               <ul className="space-y-4">
-                {column.links.map((link: any, lIdx: number) => (
-                  <li key={lIdx}>
-                    <Link href={link.url} className="text-sm dark:text-slate-400 text-gray-600 dark:hover:text-white hover:text-primary transition-colors">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
+                {(column.links || []).map((link: any, lIdx: number) => {
+                  const href = resolveFooterLinkHref(link);
+                  if (!href || !link?.label) return null;
+                  return (
+                    <li key={lIdx}>
+                      {href.startsWith('http') || href === '/about' ? (
+                        <a href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="text-sm dark:text-slate-400 text-gray-600 dark:hover:text-white hover:text-primary transition-colors">
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link href={href} className="text-sm dark:text-slate-400 text-gray-600 dark:hover:text-white hover:text-primary transition-colors">
+                          {link.label}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

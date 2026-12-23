@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import createIntlMiddleware from 'next-intl/middleware'
 import { routing } from './i18n/routing'
+import { getServerSupabaseConfig } from './lib/supabase/server-config'
 
 const intlMiddleware = createIntlMiddleware(routing)
 
@@ -43,14 +44,15 @@ export async function middleware(request: NextRequest) {
     // ─── 2. Refresh Supabase session and propagate cookies to intlResponse ───
     // We must create a new client that reads FROM the request AND writes TO
     // the intlResponse so session cookies are preserved.
-    const schema = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || 'public';
+    const { url, anonKey, schema, cookieName } = getServerSupabaseConfig();
     const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        url,
+        anonKey,
         {
             db: {
                 schema: schema,
             },
+            ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
             cookies: {
                 get(name: string) {
                     return request.cookies.get(name)?.value
