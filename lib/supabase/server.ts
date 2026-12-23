@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 
 export async function createClient() {
     const cookieStore = await cookies()
-    const schema = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || 'custom_facebrasil';
+    const schema = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || 'public';
 
     return createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
