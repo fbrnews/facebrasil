@@ -37,7 +37,8 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { id, locale } = await params;
-    const article = await fetchPost(id, locale);
+    const supabase = await createClient();
+    const article = await fetchPost(id, locale, supabase);
     if (!article) return { title: 'Article Not Found' };
 
     // Ensure absolute URL for Open Graph

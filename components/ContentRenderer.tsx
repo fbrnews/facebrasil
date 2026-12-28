@@ -8,7 +8,7 @@ interface ContentRendererProps {
 }
 
 const ContentRenderer: React.FC<ContentRendererProps> = ({ content }) => {
-    if (!content) return null;
+    if (!content || typeof content !== 'string') return null;
 
     // Simple splitter: split by closing paragraph tag
     // Note: This is a naive approach. For production, use a proper HTML parser (like html-react-parser).
