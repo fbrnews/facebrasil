@@ -3,6 +3,7 @@
 import { auth } from '@/lib/auth-server';
 import sharp from 'sharp';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { toPublicStorageUrl } from '@/lib/supabase/server-config';
 
 export async function uploadSiteImage(formData: FormData) {
     const { userId } = await auth();
@@ -41,14 +42,14 @@ export async function uploadSiteImage(formData: FormData) {
             return { success: false, error: `Erro no Supabase: ${uploadError.message}` };
         }
 
-        const { data: { publicUrl } } = supabaseAdmin
+        const { data: { publicUrl: rawPublicUrl } } = supabaseAdmin
             .storage
             .from('blog-assets')
             .getPublicUrl(fileName);
 
         return {
             success: true,
-            url: publicUrl
+            url: toPublicStorageUrl(rawPublicUrl)
         };
     } catch (err: any) {
         console.error('Critical Upload Error:', err);

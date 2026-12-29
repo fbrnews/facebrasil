@@ -31,3 +31,17 @@ export function getServerSupabaseConfig(): ServerSupabaseConfig {
 
     return { url, publicUrl, anonKey, serviceRoleKey, schema, cookieName };
 }
+
+/**
+ * Rewrites a Supabase Storage URL generated with the internal server URL
+ * back to the browser-accessible public Supabase URL.
+ */
+export function toPublicStorageUrl(rawUrl: string): string {
+    const { url: serverUrl, publicUrl } = getServerSupabaseConfig();
+    if (!rawUrl || !serverUrl || !publicUrl || serverUrl === publicUrl) {
+        return rawUrl;
+    }
+    return rawUrl.startsWith(serverUrl)
+        ? `${publicUrl}${rawUrl.slice(serverUrl.length)}`
+        : rawUrl.replace(serverUrl, publicUrl);
+}

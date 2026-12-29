@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { getServerSupabaseConfig } from '@/lib/supabase/server-config';
+import { toPublicStorageUrl } from '@/lib/supabase/server-config';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -110,10 +110,7 @@ export async function POST(req: Request) {
             .from('waterfall-images')
             .getPublicUrl(uploadData.path);
 
-        const { url: serverUrl, publicUrl: configuredPublicUrl } = getServerSupabaseConfig();
-        const publicUrl = serverUrl !== configuredPublicUrl
-            ? rawPublicUrl.replace(serverUrl, configuredPublicUrl)
-            : rawPublicUrl;
+        const publicUrl = toPublicStorageUrl(rawPublicUrl);
 
         // If sessionId provided, update the session's images JSONB
         if (sessionId) {

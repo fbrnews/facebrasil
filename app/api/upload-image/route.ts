@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { toPublicStorageUrl } from '@/lib/supabase/server-config';
 import { NextResponse, NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -37,9 +38,11 @@ export async function POST(req: NextRequest) {
 
         console.log('[Upload API] Upload successful, getting public URL...');
 
-        const { data: { publicUrl } } = supabase.storage
+        const { data: { publicUrl: rawPublicUrl } } = supabase.storage
             .from('blog-assets')
             .getPublicUrl(filename);
+
+        const publicUrl = toPublicStorageUrl(rawPublicUrl);
 
         console.log('[Upload API] Success:', publicUrl);
         return NextResponse.json({ url: publicUrl });
